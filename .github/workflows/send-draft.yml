@@ -1,0 +1,63 @@
+name: Qoralamani yuborish
+
+# Claude posts/ papkasiga yangi fayl qo'shganda ishga tushadi:
+# tarjima qiladi, adminga yuboradi va 20 daqiqa davomida ✅/❌ javobini kutadi.
+on:
+  push:
+    paths:
+      - "posts/**.md"
+  workflow_dispatch:
+    inputs:
+      file:
+        description: "Qayta yuboriladigan fayl (masalan posts/2026-12-23.md)"
+        required: true
+
+concurrency:
+  group: telegram-bot
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+      ADMIN_CHAT_ID: ${{ vars.ADMIN_CHAT_ID }}
+      CHANNEL_ID: ${{ vars.CHANNEL_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Yangi post fayllarini aniqlash
+        id: files
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          INPUT_FILE: ${{ inputs.file }}
+        run: |
+          if [ -n "$INPUT_FILE" ]; then
+            files="$INPUT_FILE"
+          elif [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            files=$(git diff-tree --no-commit-id --name-only -r --diff-filter=A "$AFTER" -- 'posts/*.md')
+          else
+            files=$(git diff --name-only --diff-filter=A "$BEFORE" "$AFTER" -- 'posts/*.md')
+          fi
+          echo "Fayllar: $files"
+          echo "list=$(echo $files)" >> "$GITHUB_OUTPUT"
+
+      - name: Tarjima qilib, adminga yuborish
+        if: steps.files.outputs.list != ''
+        run: node scripts/send-draft.mjs ${{ steps.files.outputs.list }}
+
+      - name: Tasdiqni kutish (20 daqiqagacha)
+        if: steps.files.outputs.list != ''
+        run: node scripts/check-updates.mjs --wait-minutes 20

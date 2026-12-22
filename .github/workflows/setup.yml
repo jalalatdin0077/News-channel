@@ -1,0 +1,26 @@
+name: Sozlash - chat ID ni topish
+
+# Bir marta qo'lda ishga tushiriladi (Actions → "Sozlash - chat ID ni topish" → Run workflow).
+# Logda ADMIN_CHAT_ID va CHANNEL_ID qiymatlari chiqadi. Hech narsani o'zgartirmaydi.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: telegram-bot
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/check-updates.mjs --setup

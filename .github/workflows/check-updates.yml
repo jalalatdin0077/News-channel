@@ -1,0 +1,31 @@
+name: Tasdiqlarni tekshirish
+
+# 20 daqiqa ichida javob bermagan bo'lsangiz, tugma bosishlaringiz va tahrirlaringiz
+# shu yerda ushlanadi: Toshkent vaqti bilan 10:00–23:30 oralig'ida har 30 daqiqada.
+# (GitHub cron UTC da ishlaydi: Toshkent = UTC+5.)
+on:
+  schedule:
+    - cron: "*/30 5-18 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: telegram-bot
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      ADMIN_CHAT_ID: ${{ vars.ADMIN_CHAT_ID }}
+      CHANNEL_ID: ${{ vars.CHANNEL_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/check-updates.mjs --wait-minutes 1
