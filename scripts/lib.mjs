@@ -11,18 +11,43 @@ export function env(name, { required = true, fallback } = {}) {
   return undefined;
 }
 
+// Qayta urinishlar orasidagi kutish (testlarda RETRY_DELAY_SCALE=0 bilan o'chiriladi).
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms * Number(process.env.RETRY_DELAY_SCALE ?? 1)));
+
+// Vaqtinchalik xato: tarmoq uzilishi, 429 (juda ko'p so'rov) yoki 5xx (server band).
+function transient(message, cause) {
+  const err = new Error(message, { cause });
+  err.transient = true;
+  return err;
+}
+
 export async function tg(method, body = {}) {
   const token = env("TELEGRAM_BOT_TOKEN");
-  const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json().catch(() => ({}));
+  let res, data;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      data = await res.json().catch(() => ({}));
+      const retryAfter = data.parameters?.retry_after;
+      if ((res.status === 429 || res.status >= 500) && attempt < 3) {
+        await sleep(retryAfter ? retryAfter * 1000 : 3000 * attempt);
+        continue;
+      }
+      break;
+    } catch (e) {
+      if (attempt >= 3) throw transient(`Telegram ${method}: tarmoq xatosi (${e.message})`, e);
+      await sleep(3000 * attempt);
+    }
+  }
   if (!data.ok) {
     // Token xato xabarga tushmasligi uchun faqat metod nomi va tavsif chiqariladi.
     const err = new Error(`Telegram ${method}: ${data.description ?? res.status}`);
     err.telegram = data;
+    err.transient = res.status === 429 || res.status >= 500;
     throw err;
   }
   return data.result;
@@ -69,20 +94,38 @@ export async function captionFromNote(note) {
 async function gemini(instructions, text) {
   const key = env("GEMINI_API_KEY");
   const model = env("GEMINI_MODEL", { fallback: "gemini-4-hydrogen" });
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: instructions }] },
-        contents: [{ role: "user", parts: [{ text }] }],
-      }),
-    },
-  );
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(`Gemini (${model}) xatosi: ${data.error?.message ?? res.status}`);
+  // Gemini band bo'lsa (429/5xx) yoki tarmoq uzilsa: 4 marta, 5/15/30 soniya oralig'ida qayta urinadi.
+  const delays = [5000, 15000, 30000];
+  let res, data;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-goog-api-key": key },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: instructions }] },
+            contents: [{ role: "user", parts: [{ text }] }],
+          }),
+        },
+      );
+      data = await res.json().catch(() => ({}));
+    } catch (e) {
+      if (attempt >= delays.length) throw transient(`Gemini (${model}): tarmoq xatosi (${e.message})`, e);
+      await sleep(delays[attempt]);
+      continue;
+    }
+    const busy = res.status === 429 || res.status >= 500;
+    if (busy && attempt < delays.length) {
+      await sleep(delays[attempt]);
+      continue;
+    }
+    if (!res.ok) {
+      const msg = `Gemini (${model}) xatosi: ${data.error?.message ?? res.status}`;
+      throw busy ? transient(msg) : new Error(msg);
+    }
+    break;
   }
   const parts = data.candidates?.[0]?.content?.parts ?? [];
   const out = parts.filter((p) => !p.thought && typeof p.text === "string").map((p) => p.text).join("").trim();

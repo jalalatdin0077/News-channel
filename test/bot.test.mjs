@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 process.env.TELEGRAM_BOT_TOKEN = "TEST_TOKEN";
 process.env.GEMINI_API_KEY = "TEST_KEY";
 process.env.ADMIN_CHAT_ID = "111";
+process.env.RETRY_DELAY_SCALE = "0";
 
 const { processUpdate } = await import("../scripts/check-updates.mjs");
 const { sendDraft, readPost } = await import("../scripts/send-draft.mjs");
@@ -180,4 +181,46 @@ test("albom faqat bir marta ogohlantiriladi", async () => {
   await processUpdate({ update_id: 1, message: videoMsg({ caption: "a", media_group_id: "G" }) }, c);
   await processUpdate({ update_id: 2, message: videoMsg({ media_group_id: "G" }) }, { ...c, albums: c.albums });
   assert.equal(calls.filter((x) => x.method === "sendMessage").length, 1);
+});
+
+// ---- Vaqtinchalik xatolar ----
+test("Gemini band bo'lsa qayta urinadi va muvaffaqiyatli tugaydi", async () => {
+  let n = 0;
+  globalThis.fetch = async (url) => {
+    if (url.includes("generativelanguage")) {
+      n++;
+      if (n < 3) return { ok: false, status: 503, json: async () => ({ error: { message: "high demand" } }) };
+      return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: "OK" }] } }] }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true, result: { message_id: 1 } }) };
+  };
+  const { translateToKarakalpak } = await import("../scripts/lib.mjs");
+  assert.equal(await translateToKarakalpak("salom"), "OK");
+  assert.equal(n, 3);
+});
+
+test("Gemini doim band bo'lsa vaqtinchalik xato beradi", async () => {
+  globalThis.fetch = async () => ({ ok: false, status: 503, json: async () => ({ error: { message: "high demand" } }) });
+  const { captionFromNote } = await import("../scripts/lib.mjs");
+  await assert.rejects(captionFromNote("x"), (e) => e.transient === true && /high demand/.test(e.message));
+});
+
+test("Gemini 400 xatosi vaqtinchalik hisoblanmaydi va qayta urinilmaydi", async () => {
+  let n = 0;
+  globalThis.fetch = async () => { n++; return { ok: false, status: 400, json: async () => ({ error: { message: "bad model" } }) }; };
+  const { captionFromNote } = await import("../scripts/lib.mjs");
+  await assert.rejects(captionFromNote("x"), (e) => !e.transient);
+  assert.equal(n, 1);
+});
+
+test("Telegram tarmoq xatosida qayta urinadi", async () => {
+  let n = 0;
+  globalThis.fetch = async () => {
+    n++;
+    if (n === 1) throw new TypeError("fetch failed");
+    return { ok: true, status: 200, json: async () => ({ ok: true, result: true }) };
+  };
+  const { tg } = await import("../scripts/lib.mjs");
+  assert.equal(await tg("getMe"), true);
+  assert.equal(n, 2);
 });

@@ -22,7 +22,11 @@ export async function sendDraft(file, raw) {
   } catch (e) {
     await tg("sendMessage", {
       chat_id: admin,
-      text: clip(`⚠️ ${name}: tarjima bo'lmadi.\n${e.message}\n\nO'zbekcha asl matn:\n\n${uz}`),
+      text: clip(
+        `⚠️ ${name}: tarjima bo'lmadi.\n${e.message}\n\n` +
+          `Qayta urinish: GitHub → Actions → "Qoralamani yuborish" → Run workflow → ${file}\n\n` +
+          `O'zbekcha asl matn:\n\n${uz}`,
+      ),
       link_preview_options: { is_disabled: true },
     });
     throw e;

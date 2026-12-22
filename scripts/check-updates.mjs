@@ -6,6 +6,8 @@ import { pathToFileURL } from "node:url";
 import { tg, env, clip, mediaOf, sendMedia, captionFromNote, DRAFT_KEYBOARD, TELEGRAM_LIMIT, CAPTION_LIMIT } from "./lib.mjs";
 
 const ALLOWED = ["message", "callback_query"];
+// Vaqtinchalik xatoda xabar shu muddat ichida har tekshiruvda qayta uriniladi.
+const RETRY_WINDOW_MS = 30 * 60_000;
 
 async function safe(promise) {
   try {
@@ -171,13 +173,14 @@ async function run(waitMinutes) {
   const deadline = Date.now() + waitMinutes * 60_000;
   let offset;
   let decided = false;
+  let postponed = false;
   do {
     const remaining = Math.max(0, Math.floor((deadline - Date.now()) / 1000));
     const updates = await tg("getUpdates", { offset, timeout: Math.min(50, remaining), allowed_updates: ALLOWED });
     for (const u of updates) {
-      offset = u.update_id + 1;
       try {
         const result = await processUpdate(u, ctx);
+        offset = u.update_id + 1;
         if (result !== "ignored") console.log(`update ${u.update_id}: ${result}`);
         if (result === "published" || result === "cancelled") {
           decided = true;
@@ -186,10 +189,22 @@ async function run(waitMinutes) {
         }
       } catch (e) {
         console.error(`update ${u.update_id}: ${e.message}`);
-        await safe(tg("sendMessage", { chat_id: ctx.admin, text: `⚠️ Xatolik: ${e.message}` }));
+        const sentAt = u.message?.date ? u.message.date * 1000 : Date.now();
+        if (e.transient && Date.now() - sentAt < RETRY_WINDOW_MS) {
+          // Vaqtinchalik xato (masalan Gemini band): update tasdiqlanmaydi, keyingi tekshiruvda qayta ishlanadi.
+          console.log(`update ${u.update_id}: keyingi tekshiruvda qayta uriniladi`);
+          offset = u.update_id;
+          postponed = true;
+          break;
+        }
+        offset = u.update_id + 1;
+        await safe(tg("sendMessage", {
+          chat_id: ctx.admin,
+          text: `⚠️ Xatolik: ${e.message}${e.transient ? "\n\nXizmat 30 daqiqadan beri javob bermayapti. Iltimos, keyinroq qayta yuboring." : ""}`,
+        }));
       }
     }
-  } while (!decided && Date.now() < deadline);
+  } while (!decided && !postponed && Date.now() < deadline);
   // Oxirgi offset'ni tasdiqlaymiz, shunda bir update ikki marta ishlanmaydi.
   if (offset !== undefined) await tg("getUpdates", { offset, timeout: 0, limit: 1, allowed_updates: ALLOWED });
 }
