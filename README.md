@@ -37,7 +37,7 @@ Bot postni kanalga chiqaradi
 |---|---|---|
 | `TELEGRAM_BOT_TOKEN` | Secret | BotFather bergan token |
 | `GEMINI_API_KEY` | Secret | Google AI Studio kaliti |
-| `ADMIN_CHAT_ID` | Variable | Sizning shaxsiy chat ID'ingiz ("Sozlash" workflow'i topib beradi) |
+| `ADMIN_CHAT_ID` | Secret | Sizning shaxsiy chat ID'ingiz ("Sozlash" workflow'i topib beradi) |
 | `CHANNEL_ID` | Variable | `@kanal_username` yoki `-100...` raqami |
 | `GEMINI_MODEL` | Variable (ixtiyoriy) | Gemini modeli. Yozilmasa `gemini-4-hydrogen` ishlatiladi |
 

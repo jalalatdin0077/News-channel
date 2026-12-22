@@ -27,7 +27,7 @@ jobs:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
-      ADMIN_CHAT_ID: ${{ vars.ADMIN_CHAT_ID }}
+      ADMIN_CHAT_ID: ${{ secrets.ADMIN_CHAT_ID }}
       CHANNEL_ID: ${{ vars.CHANNEL_ID }}
     steps:
       - uses: actions/checkout@v5
