@@ -3,7 +3,7 @@
 //   node scripts/check-updates.mjs --wait-minutes 20 — qaror (✅/❌) kelguncha yoki 20 daqiqa kutadi
 //   node scripts/check-updates.mjs --setup          — chat ID va kanal ID ni ko'rsatadi (hech narsani o'zgartirmaydi)
 import { pathToFileURL } from "node:url";
-import { tg, env, DRAFT_KEYBOARD, TELEGRAM_LIMIT } from "./lib.mjs";
+import { tg, env, clip, mediaOf, sendMedia, captionFromNote, DRAFT_KEYBOARD, TELEGRAM_LIMIT, CAPTION_LIMIT } from "./lib.mjs";
 
 const ALLOWED = ["message", "callback_query"];
 
@@ -17,7 +17,7 @@ async function safe(promise) {
 }
 
 // Bitta update'ni qayta ishlaydi. Qaytaradi: "published" | "cancelled" | "edited" | "ignored".
-export async function processUpdate(update, { admin, channel, handled }) {
+export async function processUpdate(update, { admin, channel, handled, albums = new Set() }) {
   const cq = update.callback_query;
   if (cq) {
     if (String(cq.from?.id) !== admin) return "ignored";
@@ -49,30 +49,98 @@ export async function processUpdate(update, { admin, channel, handled }) {
   const m = update.message;
   if (!m || String(m.from?.id) !== admin || m.chat?.type !== "private") return "ignored";
 
+  const reply = (text, toId = m.message_id) =>
+    tg("sendMessage", { chat_id: m.chat.id, reply_parameters: { message_id: toId }, text });
   const target = m.reply_to_message;
-  if (target && target.from?.is_bot && m.text) {
+  const media = mediaOf(m);
+
+  // 1) Qoralamaga Reply: matnni tahrirlash yoki rasm/video biriktirish.
+  if (target && target.from?.is_bot) {
     const key = `${target.chat.id}:${target.message_id}`;
     if (handled.has(key) || !target.reply_markup?.inline_keyboard?.length) {
-      await tg("sendMessage", { chat_id: m.chat.id, reply_parameters: { message_id: m.message_id }, text: "Bu xabar tasdiqlash kutayotgan qoralama emas. Tugmali qoralamaga Reply qiling." });
+      await reply("Bu xabar tasdiqlash kutayotgan qoralama emas. Tugmali qoralamaga Reply qiling.");
       return "ignored";
     }
-    if (m.text.length > TELEGRAM_LIMIT) {
-      await tg("sendMessage", { chat_id: m.chat.id, text: `Matn juda uzun (${m.text.length} belgi, chegara ${TELEGRAM_LIMIT}).` });
+    const targetMedia = mediaOf(target);
+
+    if (media) {
+      // Izoh: siz yozgan caption, bo'lmasa qoralamaning hozirgi matni.
+      const own = m.caption?.trim();
+      const text = own ? m.caption : (target.text ?? target.caption ?? "");
+      const entities = own ? m.caption_entities : (target.entities ?? target.caption_entities);
+      if (text.length > CAPTION_LIMIT) {
+        await reply(
+          `Matn ${text.length} belgi, rasm/video izohi esa ko'pi bilan ${CAPTION_LIMIT} belgi bo'ladi.\n` +
+            `Avval qoralamaga Reply qilib qisqaroq matn yuboring, keyin rasm/videoni qayta biriktiring.`,
+        );
+        return "ignored";
+      }
+      const draft = await sendMedia(m.chat.id, media, { caption: text, captionEntities: entities, replyMarkup: DRAFT_KEYBOARD });
+      handled.add(key);
+      await safe(tg("editMessageReplyMarkup", { chat_id: target.chat.id, message_id: target.message_id, reply_markup: { inline_keyboard: [] } }));
+      await reply("🖼 Media qo'shildi. Yangi qoralama shu, eskisi bekor bo'ldi. Tekshirib, ✅ Chiqarish ni bosing.", draft.message_id);
+      return "edited";
+    }
+
+    if (m.text) {
+      const limit = targetMedia ? CAPTION_LIMIT : TELEGRAM_LIMIT;
+      if (m.text.length > limit) {
+        await reply(`Matn juda uzun (${m.text.length} belgi, chegara ${limit}).`);
+        return "ignored";
+      }
+      if (targetMedia) {
+        await tg("editMessageCaption", {
+          chat_id: target.chat.id,
+          message_id: target.message_id,
+          caption: m.text,
+          ...(m.entities ? { caption_entities: m.entities } : {}),
+          reply_markup: DRAFT_KEYBOARD,
+        });
+      } else {
+        await tg("editMessageText", {
+          chat_id: target.chat.id,
+          message_id: target.message_id,
+          text: m.text,
+          ...(m.entities ? { entities: m.entities } : {}),
+          reply_markup: DRAFT_KEYBOARD,
+        });
+      }
+      await reply("✏️ Qoralama yangilandi. Tekshirib, ✅ Chiqarish ni bosing.", target.message_id);
+      return "edited";
+    }
+    return "ignored";
+  }
+
+  // 2) Alohida yuborilgan rasm/video: izohdan qoraqalpoqcha post tayyorlanadi.
+  if (media) {
+    if (m.media_group_id) {
+      if (!albums.has(m.media_group_id)) {
+        albums.add(m.media_group_id);
+        await reply("Albom (bir nechta fayl birga) hozircha qo'llanmaydi. Har bir rasm yoki videoni alohida yuboring.");
+      }
       return "ignored";
     }
-    await tg("editMessageText", {
-      chat_id: target.chat.id,
-      message_id: target.message_id,
-      text: m.text,
-      ...(m.entities ? { entities: m.entities } : {}),
-      reply_markup: DRAFT_KEYBOARD,
-    });
-    await tg("sendMessage", { chat_id: m.chat.id, reply_parameters: { message_id: target.message_id }, text: "✏️ Qoralama yangilandi. Tekshirib, ✅ Chiqarish ni bosing." });
-    return "edited";
+    const note = m.caption?.trim();
+    if (!note) {
+      await reply("Bu nima haqida ekanini 1–2 gap bilan izoh (caption) qilib yozing va qayta yuboring. Manbasi bo'lsa, uni ham qo'shing.");
+      return "ignored";
+    }
+    const caption = clip(await captionFromNote(note), CAPTION_LIMIT);
+    const draft = await sendMedia(m.chat.id, media, { caption, replyMarkup: DRAFT_KEYBOARD });
+    await reply("📝 Qoralama tayyor. Izohni tahrirlash uchun unga Reply qilib yangi matn yuboring.", draft.message_id);
+    return "drafted";
   }
 
   if (m.text?.startsWith("/start")) {
-    await tg("sendMessage", { chat_id: m.chat.id, text: "Bot ishlayapti ✅ Har kuni ertalab qoralama shu yerga keladi." });
+    await tg("sendMessage", {
+      chat_id: m.chat.id,
+      text:
+        "Bot ishlayapti ✅\n\n" +
+        "• Har kuni ertalab shu yerga qoralama keladi.\n" +
+        "• Qoralamaga Reply qilib matn yuborsangiz, matn tahrirlanadi.\n" +
+        "• Qoralamaga Reply qilib rasm yoki video yuborsangiz, u postga qo'shiladi.\n" +
+        "• Izoh (caption) bilan alohida rasm yoki video yuborsangiz, undan yangi post tayyorlanadi.",
+    });
   }
   return "ignored";
 }
@@ -99,7 +167,7 @@ async function setup() {
 }
 
 async function run(waitMinutes) {
-  const ctx = { admin: env("ADMIN_CHAT_ID"), channel: env("CHANNEL_ID"), handled: new Set() };
+  const ctx = { admin: env("ADMIN_CHAT_ID"), channel: env("CHANNEL_ID"), handled: new Set(), albums: new Set() };
   const deadline = Date.now() + waitMinutes * 60_000;
   let offset;
   let decided = false;

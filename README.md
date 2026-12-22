@@ -23,6 +23,15 @@ Bot postni kanalga chiqaradi
 3. **Tahrirlash:** qoralamaga *Reply* qilib, to'g'rilangan to'liq matnni yuboring. Bot qoralamani yangilaydi, keyin ✅ ni bosasiz.
 4. ✅ ni bosganingizda post kanalga chiqadi, ❌ ni bosganingizda chiqmaydi.
 
+### Rasm va video
+- **Qoralamaga qo'shish:** qoralamaga *Reply* qilib rasm yoki video yuboring. Bot rasm yoki video va qoralama matni bilan yangi qoralama yaratadi, eski qoralama bekor bo'ladi.
+  - Rasm yoki videoga o'zingiz izoh yozsangiz, qoralama matni o'rniga sizning izohingiz qo'yiladi.
+  - Rasm yoki video izohi ko'pi bilan **1024 belgi** bo'ladi. Matn uzun bo'lsa, avval uni qisqartiring.
+- **O'zingiz topgan video yoki rasm:** uni botga **izoh (caption) bilan** yuboring, masalan: "Claude Code bilan 10 daqiqada sayt yasash. Manba: @kimdir". Gemini shu izohdan qoraqalpoqcha post yozadi va bot uni ✅ / ❌ tugmalari bilan qaytaradi.
+- Albom (bir nechta fayl birga) hozircha qo'llanmaydi, har bir faylni alohida yuboring.
+- Begona videoni joylasangiz, uning **manbasini** izohda ko'rsating.
+- Alohida yuborilgan video **"Tasdiqlarni tekshirish"** workflow'ining keyingi ishga tushishida ishlanadi: 10:00–23:30 oralig'ida har 30 daqiqada. Darhol kerak bo'lsa, Actions'da qo'lda ishga tushiring.
+
 ## Sozlamalar (GitHub → Settings → Secrets and variables → Actions)
 | Nomi | Turi | Qiymati |
 |---|---|---|

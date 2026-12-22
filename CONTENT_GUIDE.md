@@ -25,7 +25,7 @@ Bu faylni bulutdagi Claude har kuni o'qiydi. Rubrika, uslub yoki uzunlikni o'zga
 - Asosiy matn 2–4 ta qisqa xatboshi yoki punktlardan iborat bo'lsin.
 - "Bu nima uchun muhim?" degan savolga bir gapda javob berilsin.
 - Oxirida `🔗 Manba:` va 1–2 ta havola, keyin bo'sh qator va `#AI` kabi 2–3 ta xeshteg.
-- **Hajmi:** 1000 belgidan oshmasin.
+- **Hajmi:** 800 belgidan oshmasin. Shunda kerak bo'lsa postga rasm yoki video qo'shish mumkin bo'ladi, chunki Telegram'da rasm yoki video izohi ko'pi bilan 1024 belgi.
 - **Format:** oddiy matn. Markdown belgilari (`**`, `#` sarlavha, `[matn](havola)`) ishlatilmasin, chunki Telegram'da ular oddiy belgi bo'lib ko'rinadi. Emoji va oddiy havolalar mumkin.
 
 ## Qoidalar

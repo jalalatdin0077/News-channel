@@ -23,12 +23,12 @@ beforeEach(() => {
     }
     const method = url.split("/").pop();
     calls.push({ method, body, url });
-    const result = method === "copyMessage" || method === "sendMessage" ? { message_id: 999 } : true;
+    const result = method === "copyMessage" || method.startsWith("send") ? { message_id: 999 } : true;
     return { ok: true, status: 200, json: async () => ({ ok: true, result }) };
   };
 });
 
-const ctx = () => ({ admin: "111", channel: "@kanal", handled: new Set() });
+const ctx = () => ({ admin: "111", channel: "@kanal", handled: new Set(), albums: new Set() });
 const draftMsg = { message_id: 50, chat: { id: 111, type: "private" }, from: { id: 7, is_bot: true }, reply_markup: DRAFT_KEYBOARD };
 
 test("✅ bosilganda qoralama kanalga nusxalanadi", async () => {
@@ -114,4 +114,70 @@ test("xato xabarida token ko'rinmaydi", async () => {
   globalThis.fetch = async () => ({ ok: false, status: 401, json: async () => ({ ok: false, description: "Unauthorized" }) });
   const { tg } = await import("../scripts/lib.mjs");
   await assert.rejects(tg("getMe"), (e) => !e.message.includes("TEST_TOKEN") && /Unauthorized/.test(e.message));
+});
+
+// ---- Rasm / video ----
+const videoMsg = (extra = {}) => ({ message_id: 70, chat: { id: 111, type: "private" }, from: { id: 111 }, video: { file_id: "VID1" }, ...extra });
+
+test("matnli qoralamaga Reply qilib video yuborilsa, video + matn bilan yangi qoralama yaratiladi", async () => {
+  const c = ctx();
+  const r = await processUpdate({ update_id: 1, message: videoMsg({ reply_to_message: { ...draftMsg, text: "Post matni" } }) }, c);
+  assert.equal(r, "edited");
+  const send = calls.find((x) => x.method === "sendVideo");
+  assert.equal(send.body.video, "VID1");
+  assert.equal(send.body.caption, "Post matni");
+  assert.deepEqual(send.body.reply_markup, DRAFT_KEYBOARD);
+  assert.ok(c.handled.has("111:50"), "eski qoralama bekor bo'lishi kerak");
+  // eski qoralama tugmasi endi post chiqarmaydi
+  calls = [];
+  await processUpdate({ update_id: 2, callback_query: { id: "q", from: { id: 111 }, data: "publish", message: draftMsg } }, c);
+  assert.ok(!calls.some((x) => x.method === "copyMessage"));
+});
+
+test("Reply qilingan rasmning o'z izohi bo'lsa, o'sha izoh ishlatiladi", async () => {
+  const msg = { ...videoMsg({ reply_to_message: { ...draftMsg, text: "Eski" }, caption: "Yangi izoh" }), video: undefined, photo: [{ file_id: "small" }, { file_id: "big" }] };
+  await processUpdate({ update_id: 1, message: msg }, ctx());
+  const send = calls.find((x) => x.method === "sendPhoto");
+  assert.equal(send.body.photo, "big");
+  assert.equal(send.body.caption, "Yangi izoh");
+});
+
+test("matn 1024 belgidan uzun bo'lsa media biriktirilmaydi", async () => {
+  const r = await processUpdate({ update_id: 1, message: videoMsg({ reply_to_message: { ...draftMsg, text: "x".repeat(1100) } }) }, ctx());
+  assert.equal(r, "ignored");
+  assert.ok(!calls.some((x) => x.method === "sendVideo"));
+  assert.match(calls.at(-1).body.text, /1024/);
+});
+
+test("media qoralamaga Reply qilingan matn izohni tahrirlaydi", async () => {
+  const mediaDraft = { ...draftMsg, video: { file_id: "VID1" }, caption: "Eski izoh" };
+  const r = await processUpdate({ update_id: 1, message: { message_id: 61, chat: { id: 111, type: "private" }, from: { id: 111 }, text: "Jańa izoh", reply_to_message: mediaDraft } }, ctx());
+  assert.equal(r, "edited");
+  const edit = calls.find((x) => x.method === "editMessageCaption");
+  assert.equal(edit.body.caption, "Jańa izoh");
+  assert.ok(!calls.some((x) => x.method === "editMessageText"));
+});
+
+test("izohli alohida video: Gemini izoh yozadi va video qoralama yuboriladi", async () => {
+  const r = await processUpdate({ update_id: 1, message: videoMsg({ caption: "Claude Code bilan bot yasadim" }) }, ctx());
+  assert.equal(r, "drafted");
+  const g = calls.find((x) => x.method === "gemini");
+  assert.equal(g.body.contents[0].parts[0].text, "Claude Code bilan bot yasadim");
+  const send = calls.find((x) => x.method === "sendVideo");
+  assert.equal(send.body.caption, "Qaraqalpaqsha tekst 🚀");
+  assert.deepEqual(send.body.reply_markup, DRAFT_KEYBOARD);
+});
+
+test("izohsiz alohida video: izoh so'raladi, Gemini chaqirilmaydi", async () => {
+  const r = await processUpdate({ update_id: 1, message: videoMsg() }, ctx());
+  assert.equal(r, "ignored");
+  assert.ok(!calls.some((x) => x.method === "gemini"));
+  assert.match(calls.at(-1).body.text, /izoh/);
+});
+
+test("albom faqat bir marta ogohlantiriladi", async () => {
+  const c = ctx();
+  await processUpdate({ update_id: 1, message: videoMsg({ caption: "a", media_group_id: "G" }) }, c);
+  await processUpdate({ update_id: 2, message: videoMsg({ media_group_id: "G" }) }, { ...c, albums: c.albums });
+  assert.equal(calls.filter((x) => x.method === "sendMessage").length, 1);
 });

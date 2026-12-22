@@ -45,7 +45,28 @@ Rules:
 - Natural, simple, friendly Karakalpak; standard technical terms may stay in their common form.
 - Output ONLY the translated post, with no comments, quotes or explanations.`;
 
+const CAPTION_INSTRUCTIONS = `You write captions for a Telegram channel about AI and programming ("Jalalatdin | AI").
+The channel owner sends a photo or video with a short note (in Uzbek, Karakalpak, Russian or English) about what it shows.
+Write ONE caption in Karakalpak (qaraqalpaq tili), official Karakalpak LATIN alphabet (letters such as á, ó, ú, ı, ń, ǵ). Never use Cyrillic.
+Rules:
+- Base the caption ONLY on the owner's note. Do not invent facts, numbers, names or results that are not in the note.
+- Start with a fitting emoji and a short catchy first line, then 1–3 short sentences, then 2–3 hashtags (e.g. #AI).
+- If the note mentions a source or author, put it on its own line starting with "🔗 " and keep the name or URL unchanged.
+- Keep product, company, model and technology names unchanged. Keep URLs unchanged.
+- Plain text, no Markdown. At most 800 characters.
+- Output ONLY the caption.`;
+
+export const CAPTION_LIMIT = 1024;
+
 export async function translateToKarakalpak(text) {
+  return gemini(TRANSLATE_INSTRUCTIONS, text);
+}
+
+export async function captionFromNote(note) {
+  return gemini(CAPTION_INSTRUCTIONS, note);
+}
+
+async function gemini(instructions, text) {
   const key = env("GEMINI_API_KEY");
   const model = env("GEMINI_MODEL", { fallback: "gemini-4-hydrogen" });
   const res = await fetch(
@@ -54,7 +75,7 @@ export async function translateToKarakalpak(text) {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: TRANSLATE_INSTRUCTIONS }] },
+        systemInstruction: { parts: [{ text: instructions }] },
         contents: [{ role: "user", parts: [{ text }] }],
       }),
     },
@@ -70,6 +91,30 @@ export async function translateToKarakalpak(text) {
     throw new Error(`Gemini bo'sh javob qaytardi (sabab: ${reason})`);
   }
   return out;
+}
+
+// Xabardagi rasm/video/GIF/faylni aniqlaydi. Yo'q bo'lsa null.
+export function mediaOf(msg) {
+  if (!msg) return null;
+  if (msg.photo?.length) return { type: "photo", fileId: msg.photo.at(-1).file_id };
+  if (msg.video) return { type: "video", fileId: msg.video.file_id };
+  if (msg.animation) return { type: "animation", fileId: msg.animation.file_id };
+  if (msg.document) return { type: "document", fileId: msg.document.file_id };
+  return null;
+}
+
+const SEND_METHOD = { photo: "sendPhoto", video: "sendVideo", animation: "sendAnimation", document: "sendDocument" };
+
+// Media'ni file_id orqali qayta yuboradi (yuklab olish shart emas, hajm cheklovi yo'q).
+export function sendMedia(chatId, media, { caption, captionEntities, replyMarkup } = {}) {
+  return tg(SEND_METHOD[media.type], {
+    chat_id: chatId,
+    [media.type]: media.fileId,
+    ...(caption ? { caption } : {}),
+    ...(captionEntities ? { caption_entities: captionEntities } : {}),
+    ...(media.type === "video" ? { supports_streaming: true } : {}),
+    ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+  });
 }
 
 export function clip(text, limit = TELEGRAM_LIMIT) {

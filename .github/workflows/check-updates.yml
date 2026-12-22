@@ -1,7 +1,6 @@
 name: Tasdiqlarni tekshirish
 
-# 20 daqiqa ichida javob bermagan bo'lsangiz, tugma bosishlaringiz va tahrirlaringiz
-# shu yerda ushlanadi: Toshkent vaqti bilan 10:00–23:30 oralig'ida har 30 daqiqada.
+# Tugma bosishlar, tahrirlar va botga yuborilgan rasm/videolar shu yerda ushlanadi: Toshkent vaqti bilan 10:00–23:30 oralig'ida har 30 daqiqada.
 # (GitHub cron UTC da ishlaydi: Toshkent = UTC+5.)
 on:
   schedule:
@@ -21,6 +20,8 @@ jobs:
     timeout-minutes: 10
     env:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
       ADMIN_CHAT_ID: ${{ vars.ADMIN_CHAT_ID }}
       CHANNEL_ID: ${{ vars.CHANNEL_ID }}
     steps:
