@@ -25,8 +25,8 @@ jobs:
       ADMIN_CHAT_ID: ${{ vars.ADMIN_CHAT_ID }}
       CHANNEL_ID: ${{ vars.CHANNEL_ID }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - run: node scripts/check-updates.mjs --wait-minutes 1
