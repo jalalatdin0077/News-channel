@@ -7,7 +7,7 @@ process.env.GEMINI_API_KEY = "TEST_KEY";
 process.env.ADMIN_CHAT_ID = "111";
 process.env.RETRY_DELAY_SCALE = "0";
 
-const { processUpdate } = await import("../scripts/check-updates.mjs");
+const { processUpdate, groupUpdates } = await import("../scripts/check-updates.mjs");
 const { sendDraft, readPost } = await import("../scripts/send-draft.mjs");
 const { DRAFT_KEYBOARD } = await import("../scripts/lib.mjs");
 
@@ -223,4 +223,54 @@ test("Telegram tarmoq xatosida qayta urinadi", async () => {
   const { tg } = await import("../scripts/lib.mjs");
   assert.equal(await tg("getMe"), true);
   assert.equal(n, 2);
+});
+
+// ---- Media va alohida izoh ----
+const pm = (id, date, extra) => ({ update_id: id, message: { message_id: id, date, chat: { id: 111, type: "private" }, from: { id: 111 }, ...extra } });
+
+test("izohsiz GIF + keyingi 2 ta matn bitta izohga birlashadi", () => {
+  const ups = [
+    pm(1, 1000, { animation: { file_id: "GIF" } }),
+    pm(2, 1005, { text: "Bu video claude 2x usage haqida" }),
+    pm(3, 1006, { text: "manba https://support.claude.com/x" }),
+  ];
+  const { items, waitFrom } = groupUpdates(ups, "111", 2000);
+  assert.equal(waitFrom, null);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].lastId, 3);
+  assert.equal(items[0].update.message.caption, "Bu video claude 2x usage haqida\nmanba https://support.claude.com/x");
+});
+
+test("izohsiz yangi media: matn kutiladi", () => {
+  const { items, waitFrom } = groupUpdates([pm(1, 1000, { video: { file_id: "V" } })], "111", 1030);
+  assert.equal(items.length, 0);
+  assert.equal(waitFrom, 1);
+});
+
+test("izohsiz eski media va matn yo'q: o'zi ishlanadi (izoh so'raladi)", () => {
+  const { items, waitFrom } = groupUpdates([pm(1, 1000, { video: { file_id: "V" } })], "111", 1200);
+  assert.equal(waitFrom, null);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].update.message.caption, undefined);
+});
+
+test("3 daqiqadan keyin kelgan matn izohga qo'shilmaydi", () => {
+  const ups = [pm(1, 1000, { video: { file_id: "V" } }), pm(2, 1300, { text: "kech" })];
+  const { items } = groupUpdates(ups, "111", 2000);
+  assert.equal(items.length, 2);
+});
+
+test("o'z videosiga Reply qilib yozilgan matn shu video uchun qoralama yaratadi", async () => {
+  const own = { message_id: 5, chat: { id: 111, type: "private" }, from: { id: 111, is_bot: false }, video: { file_id: "V5" } };
+  const r = await processUpdate(pm(6, 1000, { text: "Claude bilan o'yin", reply_to_message: own }), ctx());
+  assert.equal(r, "drafted");
+  const send = calls.find((x) => x.method === "sendVideo");
+  assert.equal(send.body.video, "V5");
+  assert.equal(calls.find((x) => x.method === "gemini").body.contents[0].parts[0].text, "Claude bilan o'yin");
+});
+
+test("hech narsaga bog'lanmagan matn uchun maslahat beriladi", async () => {
+  const r = await processUpdate(pm(7, 1000, { text: "salom" }), ctx());
+  assert.equal(r, "ignored");
+  assert.match(calls.at(-1).body.text, /Reply/);
 });

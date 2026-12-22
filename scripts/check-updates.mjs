@@ -56,6 +56,18 @@ export async function processUpdate(update, { admin, channel, handled, albums = 
   const target = m.reply_to_message;
   const media = mediaOf(m);
 
+  const draftFromMedia = async (fileMedia, note) => {
+    const caption = clip(await captionFromNote(note), CAPTION_LIMIT);
+    const draft = await sendMedia(m.chat.id, fileMedia, { caption, replyMarkup: DRAFT_KEYBOARD });
+    await reply("📝 Qoralama tayyor. Izohni tahrirlash uchun unga Reply qilib yangi matn yuboring.", draft.message_id);
+    return "drafted";
+  };
+
+  // 0) O'zingiz yuborgan rasm/videoga Reply qilib yozilgan matn: shu media uchun izoh.
+  if (target && !target.from?.is_bot && mediaOf(target) && m.text && !m.text.startsWith("/")) {
+    return draftFromMedia(mediaOf(target), m.text.trim());
+  }
+
   // 1) Qoralamaga Reply: matnni tahrirlash yoki rasm/video biriktirish.
   if (target && target.from?.is_bot) {
     const key = `${target.chat.id}:${target.message_id}`;
@@ -124,13 +136,19 @@ export async function processUpdate(update, { admin, channel, handled, albums = 
     }
     const note = m.caption?.trim();
     if (!note) {
-      await reply("Bu nima haqida ekanini 1–2 gap bilan izoh (caption) qilib yozing va qayta yuboring. Manbasi bo'lsa, uni ham qo'shing.");
+      await reply("Bu nima haqida? Shu xabarga Reply qilib, 1–2 gap izoh yozing. Manbasi bo'lsa, uni ham qo'shing.");
       return "ignored";
     }
-    const caption = clip(await captionFromNote(note), CAPTION_LIMIT);
-    const draft = await sendMedia(m.chat.id, media, { caption, replyMarkup: DRAFT_KEYBOARD });
-    await reply("📝 Qoralama tayyor. Izohni tahrirlash uchun unga Reply qilib yangi matn yuboring.", draft.message_id);
-    return "drafted";
+    return draftFromMedia(media, note);
+  }
+
+  if (m.text && isLooseText(m)) {
+    await reply(
+      "Bu matnni nima qilishni bilmadim 🤔\n" +
+        "• Qoralamani tahrirlash uchun: qoralamaga Reply qiling.\n" +
+        "• Rasm yoki video uchun izoh bo'lsa: o'sha rasm yoki videoga Reply qiling.",
+    );
+    return "ignored";
   }
 
   if (m.text?.startsWith("/start")) {
@@ -141,7 +159,8 @@ export async function processUpdate(update, { admin, channel, handled, albums = 
         "• Har kuni ertalab shu yerga qoralama keladi.\n" +
         "• Qoralamaga Reply qilib matn yuborsangiz, matn tahrirlanadi.\n" +
         "• Qoralamaga Reply qilib rasm yoki video yuborsangiz, u postga qo'shiladi.\n" +
-        "• Izoh (caption) bilan alohida rasm yoki video yuborsangiz, undan yangi post tayyorlanadi.",
+        "• Rasm yoki video yuborib, izohini caption'da yoki keyingi xabarda (3 daqiqa ichida) yozsangiz, undan yangi post tayyorlanadi.\n" +
+        "• Manbani ham yozing, masalan: manba https://...",
     });
   }
   return "ignored";
@@ -168,6 +187,42 @@ async function setup() {
   // Update'lar ataylab tasdiqlanmaydi: oddiy tekshiruv ularni keyin qayta ishlaydi.
 }
 
+// Izohsiz rasm/videodan keyin shu muddat ichida alohida yuborilgan matnlar uning izohi hisoblanadi.
+const NOTE_WINDOW_S = 180;
+// Izohsiz media kelgandan keyin matn kelishini shuncha kutamiz.
+const NOTE_WAIT_S = 90;
+
+const isAdminPm = (m, admin) => m && String(m.from?.id) === admin && m.chat?.type === "private";
+const isLooseText = (m) => m.text && !m.text.startsWith("/") && !m.reply_to_message && !mediaOf(m);
+
+// Update'larni ishlash uchun guruhlaydi: izohsiz media + undan keyingi oddiy matnlar = bitta element.
+// Qaytaradi: items — [{ update, lastId }], waitFrom — matn kutilayotgan media update_id (yoki null).
+export function groupUpdates(updates, admin, nowSec = Date.now() / 1000) {
+  const items = [];
+  for (let i = 0; i < updates.length; i++) {
+    const u = updates[i];
+    const m = u.message;
+    const captionless = isAdminPm(m, admin) && mediaOf(m) && !m.caption?.trim() && !m.reply_to_message && !m.media_group_id;
+    if (!captionless) {
+      items.push({ update: u, lastId: u.update_id });
+      continue;
+    }
+    const notes = [];
+    let j = i + 1;
+    while (j < updates.length) {
+      const n = updates[j].message;
+      if (!isAdminPm(n, admin) || !isLooseText(n) || n.date - m.date > NOTE_WINDOW_S) break;
+      notes.push(n.text.trim());
+      j++;
+    }
+    if (!notes.length && nowSec - m.date < NOTE_WAIT_S) return { items, waitFrom: u.update_id };
+    const merged = notes.length ? { ...u, message: { ...m, caption: notes.join("\n") } } : u;
+    items.push({ update: merged, lastId: updates[j - 1].update_id });
+    i = j - 1;
+  }
+  return { items, waitFrom: null };
+}
+
 async function run(waitMinutes) {
   const ctx = { admin: env("ADMIN_CHAT_ID"), channel: env("CHANNEL_ID"), handled: new Set(), albums: new Set() };
   const deadline = Date.now() + waitMinutes * 60_000;
@@ -177,10 +232,11 @@ async function run(waitMinutes) {
   do {
     const remaining = Math.max(0, Math.floor((deadline - Date.now()) / 1000));
     const updates = await tg("getUpdates", { offset, timeout: Math.min(50, remaining), allowed_updates: ALLOWED });
-    for (const u of updates) {
+    const { items, waitFrom } = groupUpdates(updates, ctx.admin);
+    for (const { update: u, lastId } of items) {
       try {
         const result = await processUpdate(u, ctx);
-        offset = u.update_id + 1;
+        offset = lastId + 1;
         if (result !== "ignored") console.log(`update ${u.update_id}: ${result}`);
         if (result === "published" || result === "cancelled") {
           decided = true;
@@ -197,12 +253,18 @@ async function run(waitMinutes) {
           postponed = true;
           break;
         }
-        offset = u.update_id + 1;
+        offset = lastId + 1;
         await safe(tg("sendMessage", {
           chat_id: ctx.admin,
           text: `⚠️ Xatolik: ${e.message}${e.transient ? "\n\nXizmat 30 daqiqadan beri javob bermayapti. Iltimos, keyinroq qayta yuboring." : ""}`,
         }));
       }
+    }
+    if (!postponed && waitFrom !== null) {
+      // Izohsiz media: matn kelishini biroz kutamiz (u tasdiqlanmaydi, keyingi aylanishda qayta olinadi).
+      offset = waitFrom;
+      if (Date.now() + 15_000 < deadline) await new Promise((r) => setTimeout(r, 15_000));
+      else break;
     }
   } while (!decided && !postponed && Date.now() < deadline);
   // Oxirgi offset'ni tasdiqlaymiz, shunda bir update ikki marta ishlanmaydi.

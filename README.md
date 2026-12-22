@@ -27,7 +27,7 @@ Bot postni kanalga chiqaradi
 - **Qoralamaga qo'shish:** qoralamaga *Reply* qilib rasm yoki video yuboring. Bot rasm yoki video va qoralama matni bilan yangi qoralama yaratadi, eski qoralama bekor bo'ladi.
   - Rasm yoki videoga o'zingiz izoh yozsangiz, qoralama matni o'rniga sizning izohingiz qo'yiladi.
   - Rasm yoki video izohi ko'pi bilan **1024 belgi** bo'ladi. Matn uzun bo'lsa, avval uni qisqartiring.
-- **O'zingiz topgan video yoki rasm:** uni botga **izoh (caption) bilan** yuboring, masalan: "Claude Code bilan 10 daqiqada sayt yasash. Manba: @kimdir". Gemini shu izohdan qoraqalpoqcha post yozadi va bot uni ✅ / ❌ tugmalari bilan qaytaradi.
+- **O'zingiz topgan video yoki rasm:** uni botga yuboring va izohini **caption'da yoki keyingi xabar(lar)da 3 daqiqa ichida** yozing (yoki videoga Reply qilib yozing), masalan: "Claude Code bilan 10 daqiqada sayt yasash. Manba: @kimdir". Gemini shu izohdan qoraqalpoqcha post yozadi va bot uni ✅ / ❌ tugmalari bilan qaytaradi.
 - Albom (bir nechta fayl birga) hozircha qo'llanmaydi, har bir faylni alohida yuboring.
 - Begona videoni joylasangiz, uning **manbasini** izohda ko'rsating.
 - Alohida yuborilgan video **"Tasdiqlarni tekshirish"** workflow'ining keyingi ishga tushishida, ya'ni 5–10 daqiqa ichida ishlanadi.
