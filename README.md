@@ -5,7 +5,7 @@ Bu tizim har kuni AI haqida post tayyorlaydi, uni qoraqalpoqchaga o'giradi va si
 ## Qanday ishlaydi
 
 ```
-08:45  Claude (bulutda)  →  yangilik qidiradi, o'zbekcha post yozadi  →  posts/SANA.md (main)
+09:45  Claude (bulutda)  →  yangilik qidiradi, o'zbekcha post yozadi  →  posts/SANA.md (main)
          ↓ push
 GitHub Actions "Qoralamani yuborish"  →  Gemini: qoraqalpoqcha (lotin)  →  Bot sizga yuboradi
          ↓
@@ -15,7 +15,7 @@ Bot postni kanalga chiqaradi
 ```
 
 - Qoralama kelgandan keyin **20 daqiqa** ichida bosgan tugmangiz darhol ishlanadi.
-- Keyinroq bossangiz, "Tasdiqlarni tekshirish" har 30 daqiqada (10:00–23:30) uni ushlaydi.
+- Keyinroq bossangiz, "Tasdiqlarni tekshirish" har 5 daqiqada uni ushlaydi.
 
 ## Botdan foydalanish
 1. **O'zbekcha asl matn** keladi. U faqat tekshirish uchun.
@@ -30,7 +30,7 @@ Bot postni kanalga chiqaradi
 - **O'zingiz topgan video yoki rasm:** uni botga **izoh (caption) bilan** yuboring, masalan: "Claude Code bilan 10 daqiqada sayt yasash. Manba: @kimdir". Gemini shu izohdan qoraqalpoqcha post yozadi va bot uni ✅ / ❌ tugmalari bilan qaytaradi.
 - Albom (bir nechta fayl birga) hozircha qo'llanmaydi, har bir faylni alohida yuboring.
 - Begona videoni joylasangiz, uning **manbasini** izohda ko'rsating.
-- Alohida yuborilgan video **"Tasdiqlarni tekshirish"** workflow'ining keyingi ishga tushishida ishlanadi: 10:00–23:30 oralig'ida har 30 daqiqada. Darhol kerak bo'lsa, Actions'da qo'lda ishga tushiring.
+- Alohida yuborilgan video **"Tasdiqlarni tekshirish"** workflow'ining keyingi ishga tushishida, ya'ni 5–10 daqiqa ichida ishlanadi.
 
 ## Sozlamalar (GitHub → Settings → Secrets and variables → Actions)
 | Nomi | Turi | Qiymati |

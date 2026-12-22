@@ -1,10 +1,10 @@
 name: Tasdiqlarni tekshirish
 
-# Tugma bosishlar, tahrirlar va botga yuborilgan rasm/videolar shu yerda ushlanadi: Toshkent vaqti bilan 10:00–23:30 oralig'ida har 30 daqiqada.
-# (GitHub cron UTC da ishlaydi: Toshkent = UTC+5.)
+# Tugma bosishlar, tahrirlar va botga yuborilgan rasm/videolar shu yerda ushlanadi: kunu tun, har 5 daqiqada.
+# (Repo ochiq bo'lgani uchun GitHub Actions bepul. GitHub odatda ishga tushirishni bir necha daqiqa kechiktirishi mumkin.)
 on:
   schedule:
-    - cron: "*/30 5-18 * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 concurrency:
