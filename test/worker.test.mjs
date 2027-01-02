@@ -46,7 +46,7 @@ test("maxfiy kalitsiz so'rov rad etiladi", async () => {
   assert.equal(calls.length, 0);
 });
 
-test("✅ bosilsa darhol 'ok' qaytadi va post kanalga chiqadi", async () => {
+test("✅ bosilsa post kanalga chiqadi va 'ok' qaytadi", async () => {
   const res = await worker.fetch(post(publishUpdate), ENV, execCtx);
   assert.equal(res.status, 200);
   await Promise.all(pending);

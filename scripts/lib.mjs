@@ -96,6 +96,9 @@ async function gemini(instructions, text) {
   const model = env("GEMINI_MODEL", { fallback: "gemini-4-hydrogen" });
   // Gemini band bo'lsa (429/5xx) yoki tarmoq uzilsa: 4 marta, 5/15/30 soniya oralig'ida qayta urinadi.
   const delays = [5000, 15000, 30000];
+  // Ixtiyoriy: GEMINI_THINKING (masalan "low") — tezroq javob; GEMINI_TIMEOUT_MS — bitta urinish uchun chegara.
+  const thinking = env("GEMINI_THINKING", { required: false });
+  const timeoutMs = Number(env("GEMINI_TIMEOUT_MS", { required: false }) ?? 0);
   let res, data;
   for (let attempt = 0; ; attempt++) {
     try {
@@ -107,7 +110,9 @@ async function gemini(instructions, text) {
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: instructions }] },
             contents: [{ role: "user", parts: [{ text }] }],
+            ...(thinking ? { generationConfig: { thinkingConfig: { thinkingLevel: thinking } } } : {}),
           }),
+          ...(timeoutMs > 0 ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
         },
       );
       data = await res.json().catch(() => ({}));

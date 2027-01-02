@@ -6,7 +6,13 @@ compatibility_date = "2026-12-01"
 
 [vars]
 CHANNEL_ID = "@jalal_dev_ai"
+# Telegram javobni ~60 soniya kutadi: Worker tezkor modelni past "o'ylash" darajasi bilan ishlatadi.
+# (Kunlik tarjima GitHub Actions'da kuchliroq modelda qoladi.)
+GEMINI_MODEL = "gemini-3-flash-preview"
+GEMINI_THINKING = "low"
+GEMINI_TIMEOUT_MS = "25000"
 
 # Loglar Cloudflare dashboard → Workers → jalal-news-bot → Logs da saqlanadi.
 [observability]
 enabled = true
+
