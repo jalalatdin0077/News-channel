@@ -1,0 +1,8 @@
+# Cloudflare Worker sozlamalari. Maxfiy qiymatlar (token, kalitlar) bu yerda emas:
+# ular `npx wrangler secret put NOMI` bilan Cloudflare'ga kiritiladi.
+name = "jalal-news-bot"
+main = "src/index.mjs"
+compatibility_date = "2026-12-01"
+
+[vars]
+CHANNEL_ID = "@jalal_dev_ai"
