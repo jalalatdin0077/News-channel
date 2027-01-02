@@ -58,6 +58,4 @@ jobs:
         if: steps.files.outputs.list != ''
         run: node scripts/send-draft.mjs ${{ steps.files.outputs.list }}
 
-      - name: Tasdiqni kutish (20 daqiqagacha)
-        if: steps.files.outputs.list != ''
-        run: node scripts/check-updates.mjs --wait-minutes 20
+      # Tugma bosishlar va tahrirlarni Cloudflare Worker (worker/) darhol qayta ishlaydi.

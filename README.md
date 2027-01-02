@@ -14,8 +14,13 @@ Siz botda:  ✅ Chiqarish  |  ❌ Bekor qilish  |  Reply qilib tahrirlangan matn
 Bot postni kanalga chiqaradi
 ```
 
-- Qoralama kelgandan keyin **20 daqiqa** ichida bosgan tugmangiz darhol ishlanadi.
-- Keyinroq bossangiz, "Tasdiqlarni tekshirish" har 5 daqiqada uni ushlaydi.
+- Tugma bosishlar, tahrirlar va rasm/videolarni **Cloudflare Worker** (`worker/`) istalgan vaqtda 1–2 soniyada qayta ishlaydi.
+
+### Cloudflare Worker
+- Manzil: `jalal-news-bot` Worker, Telegram webhook `/telegram` ga ulangan.
+- Maxfiy qiymatlar Cloudflare'da: `TELEGRAM_BOT_TOKEN`, `GEMINI_API_KEY`, `ADMIN_CHAT_ID`, `WEBHOOK_SECRET` (`npx wrangler secret put NOMI`).
+- Kodni yangilash: `cd worker && npx wrangler deploy`.
+- Webhook holati: `/status?key=<WEBHOOK_SECRET>`, qayta ulash: `/setup?key=<WEBHOOK_SECRET>`.
 
 ## Botdan foydalanish
 1. **O'zbekcha asl matn** keladi. U faqat tekshirish uchun.

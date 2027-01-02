@@ -1,10 +1,9 @@
 name: Tasdiqlarni tekshirish
 
-# Tugma bosishlar, tahrirlar va botga yuborilgan rasm/videolar shu yerda ushlanadi: kunu tun, har 5 daqiqada.
-# (Repo ochiq bo'lgani uchun GitHub Actions bepul. GitHub odatda ishga tushirishni bir necha daqiqa kechiktirishi mumkin.)
+# ZAXIRA: odatda tugmalarni Cloudflare Worker (worker/) darhol qayta ishlaydi.
+# Bu workflow faqat Worker o'chirilib, webhook olib tashlangandan keyin ishlaydi
+# (webhook yoqilganda Telegram getUpdates ga ruxsat bermaydi).
 on:
-  schedule:
-    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 concurrency:
